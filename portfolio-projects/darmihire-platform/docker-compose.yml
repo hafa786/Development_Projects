@@ -1,25 +1,37 @@
 services:
-
   postgres:
-    image: postgres:17
+    image: postgres:17-alpine
     container_name: darmihire-postgres
 
-    environment:
-      POSTGRES_DB: darmihire
-      POSTGRES_USER: darmihire
-      POSTGRES_PASSWORD: darmihire
+    restart: unless-stopped
 
-    ports:
-      - "5432:5432"
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
 
     volumes:
       - darmihire_postgres_data:/var/lib/postgresql/data
 
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U darmihire -d darmihire"]
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}",
+        ]
       interval: 10s
       timeout: 5s
       retries: 5
+      start_period: 10s
+
+    networks:
+      - darmihire-network
 
 volumes:
   darmihire_postgres_data:
+    name: darmihire_postgres_data
+
+networks:
+  darmihire-network:
+    name: darmihire-network
+    driver: bridge
