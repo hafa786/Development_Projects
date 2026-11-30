@@ -1,4 +1,9 @@
 services:
+
+  # =========================================================
+  # POSTGRESQL
+  # =========================================================
+
   postgres:
     image: postgres:17-alpine
     container_name: darmihire-postgres
@@ -27,9 +32,76 @@ services:
     networks:
       - darmihire-network
 
+
+  # =========================================================
+  # BACKEND
+  # =========================================================
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+
+    container_name: darmihire-backend
+
+    restart: unless-stopped
+
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+
+      DARMIHIRE_EMAIL_PROVIDER: ${DARMIHIRE_EMAIL_PROVIDER:-logging}
+      DARMIHIRE_FRONTEND_URL: ${DARMIHIRE_FRONTEND_URL:-http://localhost:3002}
+      # The default logging email provider does not need an SMTP server.
+      MANAGEMENT_HEALTH_MAIL_ENABLED: ${MANAGEMENT_HEALTH_MAIL_ENABLED:-false}
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+    ports:
+      - "8080:8080"
+
+    networks:
+      - darmihire-network
+
+
+  # =========================================================
+  # FRONTEND
+  # =========================================================
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+
+    container_name: darmihire-frontend
+
+    restart: unless-stopped
+
+    depends_on:
+      - backend
+
+    ports:
+      - "3002:80"
+
+    networks:
+      - darmihire-network
+
+
+# =========================================================
+# VOLUMES
+# =========================================================
+
 volumes:
   darmihire_postgres_data:
     name: darmihire_postgres_data
+
+
+# =========================================================
+# NETWORKS
+# =========================================================
 
 networks:
   darmihire-network:

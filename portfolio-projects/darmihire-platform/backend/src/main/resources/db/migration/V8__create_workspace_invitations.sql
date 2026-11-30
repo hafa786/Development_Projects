@@ -1,41 +1,10 @@
-CREATE TABLE invitations (
-    id UUID PRIMARY KEY,
+ALTER TABLE invitations
+    ALTER COLUMN email TYPE VARCHAR(320),
+    ALTER COLUMN token_hash TYPE VARCHAR(64),
+    ALTER COLUMN status TYPE VARCHAR(30);
 
-    tenant_id UUID NOT NULL,
-
-    email VARCHAR(320) NOT NULL,
-
-    role VARCHAR(50) NOT NULL,
-
-    token_hash VARCHAR(64) NOT NULL,
-
-    status VARCHAR(30) NOT NULL,
-
-    invited_by UUID NOT NULL,
-
-    expires_at TIMESTAMP WITH TIME ZONE NOT NULL,
-
-    accepted_at TIMESTAMP WITH TIME ZONE,
-
-    created_at TIMESTAMP WITH TIME ZONE NOT NULL,
-
-    updated_at TIMESTAMP WITH TIME ZONE NOT NULL,
-
-    CONSTRAINT fk_invitations_tenant
-        FOREIGN KEY (tenant_id)
-        REFERENCES tenants(id)
-        ON DELETE CASCADE,
-
-    CONSTRAINT fk_invitations_invited_by
-        FOREIGN KEY (invited_by)
-        REFERENCES users(id),
-
-    CONSTRAINT uk_invitations_token_hash
-        UNIQUE (token_hash)
-);
-
-CREATE INDEX idx_invitations_tenant
-    ON invitations(tenant_id);
+ALTER TABLE invitations
+    RENAME CONSTRAINT invitations_token_hash_key TO uk_invitations_token_hash;
 
 CREATE INDEX idx_invitations_email
     ON invitations(email);
