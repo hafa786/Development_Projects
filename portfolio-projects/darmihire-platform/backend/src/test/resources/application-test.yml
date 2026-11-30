@@ -1,0 +1,20 @@
+spring:
+  datasource:
+    url: ${TEST_DATABASE_URL:jdbc:postgresql://localhost:5433/darmihire_test}
+    username: ${TEST_DATABASE_USERNAME:darmihire}
+    password: ${TEST_DATABASE_PASSWORD:darmihire_test}
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    validate-on-migrate: true
+    baseline-on-migrate: false
+    clean-disabled: true
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+
+app:
+  jwt:
+    secret: test-only-jwt-signing-key-for-darmihire-context-tests
