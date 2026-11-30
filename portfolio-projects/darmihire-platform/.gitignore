@@ -43,3 +43,18 @@ scripts/deploy/
 .env
 .env.*
 !.env.example
+
+# Environment / secrets
+.env
+.env.*
+!.env.example
+
+# Certificates / keys
+*.pem
+*.key
+*.p12
+*.pfx
+
+# OS
+.DS_Store
+Thumbs.db
