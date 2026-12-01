@@ -125,7 +125,32 @@ services:
     networks:
       - darmihire-network
 
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: darmihire-nginx
+    restart: unless-stopped
 
+    depends_on:
+      frontend:
+        condition: service_healthy
+      backend:
+        condition: service_healthy
+
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+
+    ports:
+      - "80:80"
+
+    healthcheck:
+      test: ["CMD", "wget", "--tries=1", "--spider", "http://127.0.0.1/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+    networks:
+      - darmihire-network
 # =========================================================
 # VOLUMES
 # =========================================================
