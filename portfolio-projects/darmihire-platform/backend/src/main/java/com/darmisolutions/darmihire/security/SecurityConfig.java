@@ -28,6 +28,7 @@ public class SecurityConfig {
                 auth.requestMatchers(
                         "/api/v1/auth/**",
                         "/actuator/health",
+                        "/actuator/health/readiness",
                         "/swagger-ui/**",
                         "/v3/api-docs/**",
                         "/api/public/careers/**")

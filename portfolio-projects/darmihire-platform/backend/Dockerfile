@@ -27,8 +27,8 @@ FROM eclipse-temurin:21-jre-alpine
 
 WORKDIR /app
 
-# Run the application as a non-root user
-RUN addgroup -S darmihire \
+RUN apk add --no-cache curl \
+    && addgroup -S darmihire \
     && adduser -S darmihire -G darmihire
 
 COPY --from=builder /app/target/*.jar app.jar
