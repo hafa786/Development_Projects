@@ -38,7 +38,7 @@ coverage/
 tmp/
 temp/
 
-scripts/deploy/
+scripts/deploy/setup-darmihire-nginx.sh
 
 .env
 .env.*
