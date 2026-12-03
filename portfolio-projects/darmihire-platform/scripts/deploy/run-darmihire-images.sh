@@ -21,6 +21,7 @@ set -euo pipefail
 APP_DIR="/opt/darmihire"
 REPOSITORY="hafizsikandar/darmisolutions"
 PLATFORM="linux/amd64"
+BACKEND_READINESS_URL="http://127.0.0.1:8080/actuator/health/readiness"
 
 VERSION="${1:-}"
 
@@ -111,7 +112,17 @@ GATEWAY_URL="http://${DARMIHIRE_NGINX_BIND}"
 echo
 echo "[3/6] Validating Docker Compose..."
 
-docker compose config --quiet
+LEGACY_BACKEND_PROBE="curl --fail --silent http://localhost:8080/actuator/health || exit 1"
+if grep -Fq -- "${LEGACY_BACKEND_PROBE}" docker-compose.yml; then
+    BACKEND_PROBE="curl --noproxy 127.0.0.1 --fail-with-body --silent --show-error ${BACKEND_READINESS_URL} || exit 1"
+    sed -i.bak "s@${LEGACY_BACKEND_PROBE}@${BACKEND_PROBE}@" docker-compose.yml
+    echo "Updated the backend health check. Backup saved to docker-compose.yml.bak."
+fi
+
+if ! docker compose config backend | grep -F -- "${BACKEND_READINESS_URL}" >/dev/null; then
+    printf 'ERROR: The backend health check must use %s.\n' "${BACKEND_READINESS_URL}" >&2
+    exit 1
+fi
 
 # ------------------------------------------------------------
 # Pull images FIRST
@@ -151,7 +162,7 @@ if ! docker compose up -d --no-build --remove-orphans --wait --wait-timeout 150;
         echo "Direct backend readiness response:" >&2
         docker compose exec -T backend curl --noproxy '*' --silent --show-error \
             --max-time 5 --write-out '\nHTTP %{http_code}\n' \
-            http://127.0.0.1:8080/actuator/health/readiness >&2 || true
+            "${BACKEND_READINESS_URL}" >&2 || true
     fi
 
     echo "Recent PostgreSQL, frontend, and gateway logs:" >&2
