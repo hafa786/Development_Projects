@@ -38,6 +38,7 @@ services:
   # =========================================================
 
   backend:
+    image: ${DARMIHIRE_BACKEND_IMAGE:-darmihire-platform-backend}
     build:
       context: ./backend
       dockerfile: Dockerfile
@@ -75,8 +76,14 @@ services:
     healthcheck:
       test:
         [
-          "CMD-SHELL",
-          "curl --fail --silent --show-error http://localhost:8080/actuator/health/readiness || exit 1",
+          "CMD",
+          "curl",
+          "--noproxy",
+          "*",
+          "--fail-with-body",
+          "--silent",
+          "--show-error",
+          "http://127.0.0.1:8080/actuator/health/readiness",
         ]
       interval: 10s
       timeout: 5s
@@ -98,6 +105,7 @@ services:
   # =========================================================
 
   frontend:
+    image: ${DARMIHIRE_FRONTEND_IMAGE:-darmihire-platform-frontend}
     build:
       context: ./frontend
       dockerfile: Dockerfile
@@ -141,7 +149,7 @@ services:
       - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
 
     ports:
-      - "80:80"
+      - "${DARMIHIRE_NGINX_BIND:-80}:80"
 
     healthcheck:
       test: ["CMD", "wget", "--tries=1", "--spider", "http://127.0.0.1/health"]

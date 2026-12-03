@@ -6,15 +6,15 @@ set -euo pipefail
 # DarmiHire - Build & Push Production Docker Images
 #
 # Usage:
-#   ./push-imagess.sh v1.0.0
+#   ./push-darmihire-images.sh v1.0.0
 #
 # Images:
-#   hafizsikandar/darmihire:backend-v1.0.0
-#   hafizsikandar/darmihire:frontend-v1.0.0
+#   hafizsikandar/darmisolutions:darmihire-backend-v1.0.0
+#   hafizsikandar/darmisolutions:darmihire-frontend-v1.0.0
 #
 # Also updates:
-#   hafizsikandar/darmihire:backend-latest
-#   hafizsikandar/darmihire:frontend-latest
+#   hafizsikandar/darmisolutions:darmihire-backend-latest
+#   hafizsikandar/darmisolutions:darmihire-frontend-latest
 # ============================================================
 
 REPOSITORY="hafizsikandar/darmisolutions"

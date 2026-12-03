@@ -12,6 +12,7 @@ set -euo pipefail
 #   docker-compose.yml
 #   .env
 #   nginx/nginx.conf
+#   Docker Hub login with pull access to the image repository
 #
 # Location:
 #   /opt/darmihire
@@ -59,7 +60,7 @@ cd "${APP_DIR}"
 # ------------------------------------------------------------
 
 echo
-echo "[1/7] Checking production configuration..."
+echo "[1/6] Checking production configuration..."
 
 if [ ! -f "docker-compose.yml" ]; then
     echo "ERROR: ${APP_DIR}/docker-compose.yml not found."
@@ -81,7 +82,7 @@ fi
 # ------------------------------------------------------------
 
 echo
-echo "[2/7] Checking Docker..."
+echo "[2/6] Checking Docker..."
 
 if ! command -v docker >/dev/null 2>&1; then
     echo "ERROR: Docker is not installed."
@@ -104,21 +105,29 @@ fi
 
 export DARMIHIRE_BACKEND_IMAGE="${BACKEND_IMAGE}"
 export DARMIHIRE_FRONTEND_IMAGE="${FRONTEND_IMAGE}"
+export DARMIHIRE_NGINX_BIND="127.0.0.1:8088"
+GATEWAY_URL="http://${DARMIHIRE_NGINX_BIND}"
 
 echo
-echo "[3/7] Validating Docker Compose..."
+echo "[3/6] Validating Docker Compose..."
 
-docker compose config >/dev/null
+docker compose config --quiet
 
 # ------------------------------------------------------------
 # Pull images FIRST
 # ------------------------------------------------------------
 
 echo
-echo "[4/7] Pulling production images..."
+echo "[4/6] Pulling production images..."
 
-docker pull --platform "${PLATFORM}" "${BACKEND_IMAGE}"
-docker pull --platform "${PLATFORM}" "${FRONTEND_IMAGE}"
+for image in "${BACKEND_IMAGE}" "${FRONTEND_IMAGE}"; do
+    if ! docker pull --platform "${PLATFORM}" "${image}"; then
+        printf 'ERROR: Could not pull %s.\n' "${image}" >&2
+        printf 'For access denied, run docker login as the same Linux user and use a Docker Hub account with pull access to %s.\n' "${REPOSITORY}" >&2
+        printf 'If the tag is missing, publish version %s before deploying it.\n' "${VERSION}" >&2
+        exit 1
+    fi
+done
 
 docker compose pull postgres nginx
 
@@ -127,87 +136,44 @@ docker compose pull postgres nginx
 # ------------------------------------------------------------
 
 echo
-echo "[5/7] Starting DarmiHire..."
+echo "[5/6] Starting DarmiHire and waiting for health checks..."
 
-docker compose up -d --remove-orphans
+if ! docker compose up -d --no-build --remove-orphans --wait --wait-timeout 150; then
+    echo "ERROR: DarmiHire failed to start." >&2
+    docker compose ps -a >&2 || true
 
-# ------------------------------------------------------------
-# Wait for health checks
-# ------------------------------------------------------------
+    BACKEND_CONTAINER="$(docker compose ps --all --quiet backend || true)"
+    if [ -n "${BACKEND_CONTAINER}" ]; then
+        echo "Backend health-check command and results:" >&2
+        docker inspect --format='{{json .Config.Healthcheck.Test}}{{if .State.Health}}{{range .State.Health.Log}}{{printf "\nexit %d: %s" .ExitCode .Output}}{{end}}{{end}}' \
+            "${BACKEND_CONTAINER}" >&2 || true
 
-echo
-echo "[6/7] Waiting for containers..."
-
-MAX_ATTEMPTS=30
-ATTEMPT=1
-
-while [ "$ATTEMPT" -le "$MAX_ATTEMPTS" ]; do
-
-    POSTGRES_STATUS="$(docker inspect \
-        --format='{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' \
-        darmihire-postgres 2>/dev/null || echo "missing")"
-
-    BACKEND_STATUS="$(docker inspect \
-        --format='{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' \
-        darmihire-backend 2>/dev/null || echo "missing")"
-
-    FRONTEND_STATUS="$(docker inspect \
-        --format='{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' \
-        darmihire-frontend 2>/dev/null || echo "missing")"
-
-    NGINX_STATUS="$(docker inspect \
-        --format='{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' \
-        darmihire-nginx 2>/dev/null || echo "missing")"
-
-    echo
-    echo "Attempt ${ATTEMPT}/${MAX_ATTEMPTS}"
-    echo "  PostgreSQL: ${POSTGRES_STATUS}"
-    echo "  Backend:    ${BACKEND_STATUS}"
-    echo "  Frontend:   ${FRONTEND_STATUS}"
-    echo "  Nginx:      ${NGINX_STATUS}"
-
-    if [ "$POSTGRES_STATUS" = "healthy" ] \
-        && [ "$BACKEND_STATUS" = "healthy" ] \
-        && [ "$FRONTEND_STATUS" = "healthy" ] \
-        && [ "$NGINX_STATUS" = "healthy" ]; then
-
-        echo
-        echo "All containers are healthy."
-        break
+        echo "Direct backend readiness response:" >&2
+        docker compose exec -T backend curl --noproxy '*' --silent --show-error \
+            --max-time 5 --write-out '\nHTTP %{http_code}\n' \
+            http://127.0.0.1:8080/actuator/health/readiness >&2 || true
     fi
 
-    if [ "$ATTEMPT" -eq "$MAX_ATTEMPTS" ]; then
-        echo
-        echo "ERROR: Containers did not become healthy."
-        echo
-        echo "Container status:"
-        docker compose ps
-
-        echo
-        echo "Backend logs:"
-        docker compose logs backend --tail=100
-
-        exit 1
-    fi
-
-    ATTEMPT=$((ATTEMPT + 1))
-
-    sleep 5
-done
+    echo "Recent PostgreSQL, frontend, and gateway logs:" >&2
+    docker compose logs --tail=30 postgres frontend nginx >&2 || true
+    echo "Recent backend logs:" >&2
+    docker compose logs --tail=100 backend >&2 || true
+    exit 1
+fi
 
 # ------------------------------------------------------------
 # Verify local gateway
 # ------------------------------------------------------------
 
 echo
-echo "[7/7] Testing production gateway..."
+echo "[6/6] Testing production gateway..."
 
 if ! curl \
     --fail \
     --silent \
     --show-error \
     --max-time 10 \
-    http://127.0.0.1:8088/health; then
+    "${GATEWAY_URL}/health"; then
 
     echo
     echo
@@ -231,7 +197,7 @@ echo "Frontend:"
 echo "  ${FRONTEND_IMAGE}"
 echo
 echo "Local gateway:"
-echo "  http://127.0.0.1:8088"
+echo "  ${GATEWAY_URL}"
 echo
 echo "Production:"
 echo "  http://darmihire.darmisolutions.com"
